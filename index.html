@@ -754,7 +754,7 @@ h1,h2,h3{font-family:'Cinzel',serif;font-weight:600;margin:0}
 .ringseat.active .avatar{box-shadow:0 0 0 2px var(--brass-bright), 0 4px 16px rgba(201,162,39,0.6); transform: scale(1.15);}
 .ringseat.out{opacity:0.32; pointer-events:none;}
 /* FIX: the max-width:840px 'flatten' rule replaces the seat's translate(-50%,-50%) with translateZ(0). This ID rule always wins and keeps both. */
-#tableRing .ringseat{transform:translate(-50%,-50%) translateZ(0);}
+#tableRing .ringseat{transform:translate(-50%,-50%) translateZ(0) scale(var(--seat-s,1));}
 .ringseat .rname{font-family:'Cinzel',serif;font-weight:600;color:var(--paper);white-space:nowrap;margin-top:1px;font-size:12px; letter-spacing:0.5px}
 
 .ringseat.dense { gap: 0px; }
@@ -2638,8 +2638,8 @@ html.dod-phone-portrait #loginChoiceOverlay, html.dod-phone-portrait #nameSetupO
 
   /* SHRINK PLAYERS: Fluid sizing for iPhone 16 Pro down to Fold screens */
   .ringseat { gap: 1px !important; }
-  .ringseat .avatar { width: clamp(26px, 6.5vh, 34px) !important; height: clamp(26px, 6.5vh, 34px) !important; font-size: clamp(10px, 2.5vh, 14px) !important; border-width: 1px !important; }
-  .ringseat .rname { font-size: clamp(8px, 1.8vh, 10px) !important; margin-top: 1px !important; text-shadow: 0 1px 3px #000 !important; }
+  .ringseat .avatar { width: clamp(38px, 11.5vh, 54px) !important; height: clamp(38px, 11.5vh, 54px) !important; font-size: clamp(14px, 4vh, 20px) !important; border-width: 1px !important; }
+  .ringseat .rname { font-size: clamp(8px, 1.8vh, 10px) !important; margin-top: 6px !important; text-shadow: 0 1px 3px #000 !important; }
   .seat-stats { margin-top: 0px !important; gap: 2px !important; }
   .seat-stats .stat-pill { font-size: clamp(7px, 1.5vh, 8.5px) !important; padding: 1px 3px !important; }
   .mini-skin { width: clamp(5px, 1vh, 7px) !important; height: clamp(6px, 1.2vh, 9px) !important; }
@@ -2647,8 +2647,14 @@ html.dod-phone-portrait #loginChoiceOverlay, html.dod-phone-portrait #nameSetupO
   .player-title { height: clamp(12px, 2.5vh, 16px) !important; font-size: clamp(6px, 1.5vh, 8px) !important; padding: 0 6px 0 3px !important; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%) !important; }
 
   .ringseat.dense { gap: 0px !important; }
-  .ringseat.dense .avatar { width: clamp(20px, 5vh, 26px) !important; height: clamp(20px, 5vh, 26px) !important; font-size: clamp(9px, 2vh, 11px) !important; }
-  .ringseat.dense .rname { font-size: clamp(7px, 1.5vh, 8.5px) !important; }
+
+  /* 7-8 players: a step smaller than normal so seats don't crowd each other */
+  #tableRing[data-count="7"] .ringseat .avatar,
+  #tableRing[data-count="8"] .ringseat .avatar { width: clamp(30px, 9vh, 42px) !important; height: clamp(30px, 9vh, 42px) !important; font-size: clamp(12px, 3.4vh, 17px) !important; }
+  #tableRing[data-count="7"] .ringseat .rname,
+  #tableRing[data-count="8"] .ringseat .rname { font-size: clamp(7.5px, 1.6vh, 9px) !important; margin-top: 5px !important; }
+  .ringseat.dense .avatar { width: clamp(28px, 8vh, 38px) !important; height: clamp(28px, 8vh, 38px) !important; font-size: clamp(11px, 3vh, 15px) !important; }
+  .ringseat.dense .rname { font-size: clamp(7px, 1.5vh, 8.5px) !important; margin-top: 5px !important; }
   .ringseat.dense .seat-stats .stat-pill { font-size: 6px !important; padding: 0px 2px !important; }
   .ringseat.dense .mini-skin { width: 4px !important; height: 5px !important; }
   .ringseat.dense .mini-coin { width: 5px !important; height: 5px !important; }
@@ -10228,8 +10234,19 @@ function sweepEliminations(){
 function ringPoint(t, n){
   const ring = document.getElementById('tableRing');
   const ar = (ring && ring.clientHeight > 0) ? ring.clientWidth / ring.clientHeight : 1; // width ÷ height
-  const k = n > 8 ? 44 : 39;           // distance of seats from centre (% of the box) - tweak here
-  const A = k * ar, B = k;             // half-width / half-height in "height units"
+  let kx = n > 8 ? 44 : 39;            // distance of seats from centre (% of the box) - tweak here
+  let ky = kx;
+  // Pull seats inward only when needed so bigger avatars never poke out of the table (top bar / active-player box)
+  if (ring && ring.clientWidth > 0 && ring.clientHeight > 0) {
+    let hw = 0, hh = 0;
+    ring.querySelectorAll('.ringseat').forEach(s => { hw = Math.max(hw, s.offsetWidth / 2); hh = Math.max(hh, s.offsetHeight / 2); });
+    if (hh > 0) {
+      const ss = ring._seatS || 1;   // seats may be scaled down by fitSeatScale()
+      ky = Math.max(18, Math.min(ky, 50 - ((hh * ss + 5) / ring.clientHeight) * 100));
+      kx = Math.max(18, Math.min(kx, 50 - ((hw * ss + 3) / ring.clientWidth) * 100));
+    }
+  }
+  const A = kx * ar, B = ky;           // half-width / half-height in "height units"
   const P = 4*A + 4*B;
   let s = (((t % 1) + 1) % 1) * P, x, y;
   if (s <= A)                  { x = -s;     y = B; }
@@ -10239,8 +10256,24 @@ function ringPoint(t, n){
   else { s -= 2*B;               x = A - s;  y = B; }
   return { x: 50 + x / ar, y: 50 + y };
 }
+// Shrink seats only when the table is too short for them to fit above/below the centre cards
+function fitSeatScale(){
+  const ring = document.getElementById('tableRing');
+  if (!ring) return;
+  let h = 0;
+  ring.querySelectorAll('.ringseat').forEach(s => { h = Math.max(h, s.offsetHeight); });
+  const H = ring.clientHeight;
+  if (!h || !H) return;
+  const rc = document.getElementById('ringCenter');
+  const ch = rc ? rc.offsetHeight : 0;
+  const room = H / 2 - ch / 2 - 11;                       // space for one seat above/below the centre cards
+  const s = Math.max(0.65, Math.min(1, room / h));
+  ring._seatS = s;
+  ring.style.setProperty('--seat-s', s.toFixed(3));
+}
 function repositionSeats(){
   if (typeof state === 'undefined' || !state || !state.players) return;
+  fitSeatScale();
   const n = state.players.length;
   state.players.forEach((p,i)=>{
     const seat = document.getElementById('seat-'+p.id);
@@ -10289,6 +10322,7 @@ function layoutRing(){
   const ring=document.getElementById('tableRing');
   Array.from(ring.children).forEach(c => { if(c.id !== 'arrowLayer') c.remove(); });
   
+  ring.dataset.count = state.players.length;
   const felt = document.createElement('div'); felt.className='tablefelt'; ring.appendChild(felt);
   const rc = document.createElement('div'); rc.id='ringCenter'; rc.className='ringcenter'; ring.appendChild(rc);
 
